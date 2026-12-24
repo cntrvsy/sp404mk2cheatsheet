@@ -71,11 +71,13 @@
 				class="pin-btn"
 				class:pin-btn--active={isPinned}
 				aria-pressed={isPinned}
-				aria-label="Pin {tip.action} to My Sheet"
+				aria-label={isPinned
+					? `Unpin ${tip.action} from My Sheet`
+					: `Pin ${tip.action} to My Sheet`}
+				title={isPinned ? 'Pinned to My Sheet' : 'Pin to My Sheet'}
 				onclick={() => onTogglePin(tip.id)}
 			>
-				<Star size={14} class={isPinned ? 'star-icon star-icon--filled' : 'star-icon'} />
-				<span class="pin-btn__text">{isPinned ? 'Pinned' : 'Pin'}</span>
+				<Star size={15} class={isPinned ? 'star-icon star-icon--filled' : 'star-icon'} />
 			</button>
 		</header>
 
@@ -83,36 +85,42 @@
 
 		<p class="tip-card__goal">{tip.goal}</p>
 
-		{#if tip.caveat && isSelected}
-			<p class="tip-card__caveat">
-				<TriangleAlert size={14} class="tip-card__caveat-icon" />
-				<span>{tip.caveat}</span>
-			</p>
-		{/if}
-
 		<div class="tip-card__meta">
 			{#if !hideCategoryBadge}
-				<button type="button" class="category-badge" onclick={() => onSelectCategory(tip.category)}>
+				<button type="button" class="meta-link" onclick={() => onSelectCategory(tip.category)}>
 					{tip.category}
 				</button>
+				<span class="meta-sep" aria-hidden="true">·</span>
 			{/if}
-			<span class="manual-ref-badge" title={tip.citation.quote}>
-				Roland v5.50 · p. {tip.citation.page}
+			<span class="meta-text" title="Roland v5.50 — {tip.citation.quote}">
+				p. {tip.citation.page}
 			</span>
-			{#if tip.caveat && !isSelected}
-				<span class="caveat-indicator" title={tip.caveat}>
-					<TriangleAlert size={12} />
+			{#if tip.caveat}
+				<span class="meta-sep" aria-hidden="true">·</span>
+				<span class="meta-warn" title={tip.caveat}>
+					<TriangleAlert size={11} />
 					<span>Note</span>
 				</span>
 			{/if}
-			{#if tip.context}
-				<span class="context-tag">{tip.context}</span>
-			{/if}
 		</div>
+
+		{#if isSelected && (tip.context || tip.caveat)}
+			<div class="tip-card__detail">
+				{#if tip.context}
+					<p class="tip-card__context">{tip.context}</p>
+				{/if}
+				{#if tip.caveat}
+					<p class="tip-card__caveat">
+						<TriangleAlert size={13} class="tip-card__caveat-icon" />
+						<span>{tip.caveat}</span>
+					</p>
+				{/if}
+			</div>
+		{/if}
 
 		{#if tip.steps && tip.steps.length > 0}
 			<details class="tip-card__steps">
-				<summary>Step-by-step ({tip.steps.length} steps)</summary>
+				<summary>Steps ({tip.steps.length})</summary>
 				<ol>
 					{#each tip.steps as step, sIdx (sIdx)}
 						<li>{step}</li>
@@ -134,62 +142,42 @@
 		display: flex;
 		flex-direction: column;
 		block-size: 100%;
-		gap: 0.5rem;
-		padding: 0.9rem 0.95rem;
+		gap: 0.42rem;
+		padding: 0.85rem 0.95rem;
 		margin: 0;
-		background: #14171e;
-		border: 1px solid #242934;
-		border-radius: 0.6rem;
+		background: var(--bg-surface);
+		border: 1px solid var(--border-subtle);
+		border-inline-start: 2px solid transparent;
+		border-radius: var(--radius-md);
 		content-visibility: auto;
-		contain-intrinsic-block-size: auto 10.5rem;
+		contain-intrinsic-block-size: auto 9rem;
 		cursor: pointer;
 		transition:
-			border-color 0.15s ease,
-			box-shadow 0.15s ease,
-			background-color 0.15s ease;
-	}
-
-	@media (min-width: 600px) {
-		.tip-card {
-			padding: 1rem 1.1rem;
-		}
+			border-color 0.14s ease,
+			background-color 0.14s ease;
 	}
 
 	@supports (container-type: inline-size) {
-		@media (min-width: 600px) {
+		@container tip-card (min-width: 320px) {
 			.tip-card {
-				padding: 0.9rem 0.95rem;
-			}
-		}
-
-		@container tip-card (min-width: 310px) {
-			.tip-card {
-				padding: 1rem 1.1rem;
-			}
-		}
-
-		@container tip-card (max-width: 280px) {
-			.pin-btn__text {
-				display: none;
+				padding: 0.9rem 1.05rem;
 			}
 		}
 	}
 
 	.tip-card:hover {
-		border-color: #384152;
+		background: var(--bg-elevated);
+		border-color: var(--border-default);
 	}
 
 	.tip-card--pinned {
-		border-color: #9a3412;
-		background: #171920;
+		border-inline-start-color: var(--accent-border);
 	}
 
 	.tip-card--selected {
-		border-color: #f97316;
-		background: #191d26;
-		box-shadow:
-			0 0 0 1px rgba(249, 115, 22, 0.45),
-			0 6px 18px rgba(234, 88, 12, 0.14);
+		background: var(--bg-elevated);
+		border-color: var(--border-default);
+		border-inline-start-color: var(--accent-hover);
 	}
 
 	.tip-card__header {
@@ -197,186 +185,180 @@
 		align-items: flex-start;
 		justify-content: space-between;
 		gap: 0.5rem;
-		padding: 0;
-		margin: 0;
-		background: transparent;
-		border: 0;
 	}
 
 	.tip-card__combo {
 		display: flex;
 		flex-wrap: wrap;
 		align-items: center;
-		gap: 0.35rem;
+		gap: 0.3rem;
 		min-inline-size: 0;
 	}
 
 	.combo-plus {
-		color: #64748b;
+		color: var(--text-subtle);
 		font-weight: 700;
-		font-size: 0.8rem;
+		font-size: var(--text-xs);
 	}
 
 	.pin-btn {
 		display: inline-flex;
 		align-items: center;
+		justify-content: center;
 		flex-shrink: 0;
-		gap: 0.3rem;
-		padding: 0.2rem 0.5rem;
-		font-size: 0.72rem;
-		font-weight: 600;
-		color: #64748b;
+		width: 1.75rem;
+		height: 1.75rem;
+		padding: 0;
+		color: var(--text-subtle);
 		background: transparent;
-		border: 1px solid transparent;
-		border-radius: 0.35rem;
+		border: 0;
+		border-radius: var(--radius-xs);
 		cursor: pointer;
-		margin: 0;
-		width: auto;
+		transition:
+			color 0.14s ease,
+			background-color 0.14s ease;
 	}
 
 	:global(.star-icon--filled) {
 		fill: currentColor;
 	}
 
-	.pin-btn:hover:not(:disabled) {
-		color: #e2e8f0;
-		background: #1e232d;
-		border-color: #334155;
+	.pin-btn:hover {
+		color: var(--text-primary);
+		background: var(--bg-hover);
 	}
 
 	.pin-btn--active {
-		color: #fdba74;
-		background: rgba(234, 88, 12, 0.16);
-		border-color: #ea580c;
+		color: var(--accent-hover);
 	}
 
 	.tip-card__action {
 		margin: 0.1rem 0 0;
-		font-size: 0.98rem;
+		font-size: var(--text-md);
 		font-weight: 700;
-		line-height: 1.35;
-		color: #f8fafc;
+		line-height: 1.3;
+		color: var(--text-primary);
 	}
 
 	.tip-card__goal {
 		margin: 0;
-		font-size: 0.85rem;
-		line-height: 1.45;
-		color: #94a3b8;
-	}
-
-	.tip-card__caveat {
-		display: flex;
-		align-items: flex-start;
-		gap: 0.45rem;
-		margin: 0.05rem 0 0;
-		padding: 0.4rem 0.55rem;
-		font-size: 0.76rem;
-		line-height: 1.38;
-		color: #fde68a;
-		background: rgba(245, 158, 11, 0.08);
-		border-inline-start: 2px solid #f59e0b;
-		border-radius: 0.25rem;
-	}
-
-	:global(.tip-card__caveat-icon) {
-		flex-shrink: 0;
-		color: #f59e0b;
-		margin-top: 0.1rem;
+		font-size: var(--text-base);
+		line-height: 1.42;
+		color: var(--text-muted);
 	}
 
 	.tip-card__meta {
 		display: flex;
 		flex-wrap: wrap;
 		align-items: center;
-		gap: 0.35rem;
-		margin-top: 0.15rem;
+		gap: 0.32rem;
+		margin-top: auto;
+		padding-top: 0.25rem;
+		font-size: var(--text-xs);
+		color: var(--text-subtle);
 	}
 
-	.caveat-indicator {
+	.meta-link {
+		background: none;
+		border: 0;
+		padding: 0;
+		font: inherit;
+		font-weight: 600;
+		color: var(--text-muted);
+		cursor: pointer;
+		text-decoration: none;
+	}
+
+	.meta-link:hover {
+		color: var(--text-primary);
+		text-decoration: underline;
+	}
+
+	.meta-text {
+		font-variant-numeric: tabular-nums;
+	}
+
+	.meta-sep {
+		color: var(--border-strong);
+	}
+
+	.meta-warn {
 		display: inline-flex;
 		align-items: center;
-		gap: 0.25rem;
-		padding: 0.1rem 0.4rem;
-		font-size: 0.64rem;
+		gap: 0.22rem;
+		color: var(--warn-text);
 		font-weight: 600;
-		color: #fbbf24;
-		background: rgba(245, 158, 11, 0.1);
-		border: 1px solid rgba(245, 158, 11, 0.25);
-		border-radius: 0.25rem;
 	}
 
-	.manual-ref-badge {
-		padding: 0.1rem 0.4rem;
-		font-size: 0.65rem;
-		font-weight: 600;
-		color: #64748b;
-		background: #101319;
-		border: 1px solid #222731;
-		border-radius: 0.25rem;
-		font-family: ui-monospace, 'Cascadia Code', 'Source Code Pro', Menlo, Consolas, monospace;
+	.tip-card__detail {
+		display: flex;
+		flex-direction: column;
+		gap: 0.4rem;
+		padding-top: 0.45rem;
+		border-top: 1px solid var(--border-subtle);
 	}
 
-	.category-badge {
-		padding: 0.12rem 0.45rem;
-		font-size: 0.68rem;
-		font-weight: 600;
-		color: #94a3b8;
-		background: #1b1f28;
-		border: 1px solid #2b3240;
-		border-radius: 0.25rem;
-		cursor: pointer;
+	.tip-card__context {
 		margin: 0;
-		width: auto;
+		font-size: var(--text-xs);
+		line-height: 1.4;
+		color: var(--text-secondary);
 	}
 
-	.category-badge:hover:not(:disabled) {
-		color: #e2e8f0;
-		border-color: #475569;
+	.tip-card__caveat {
+		display: flex;
+		align-items: flex-start;
+		gap: 0.4rem;
+		margin: 0;
+		padding-inline-start: 0.55rem;
+		border-inline-start: 2px solid var(--warn-text);
+		font-size: var(--text-xs);
+		line-height: 1.4;
+		color: var(--warn-soft);
 	}
 
-	.context-tag {
-		font-size: 0.72rem;
-		color: #64748b;
+	:global(.tip-card__caveat-icon) {
+		flex-shrink: 0;
+		color: var(--warn-text);
+		margin-top: 0.12rem;
 	}
 
 	.tip-card__steps {
-		margin-block-start: auto;
-		padding-top: 0.45rem;
-		border-top: 1px solid #1f2430;
-		font-size: 0.8rem;
+		padding-top: 0.4rem;
+		border-top: 1px solid var(--border-subtle);
+		font-size: var(--text-sm);
 	}
 
 	.tip-card__steps summary {
 		font-weight: 600;
-		color: #94a3b8;
+		color: var(--text-muted);
 		cursor: pointer;
-		margin-bottom: 0.25rem;
 	}
 
 	.tip-card__steps summary:hover {
-		color: #e2e8f0;
+		color: var(--text-primary);
 	}
 
 	.tip-card__steps ol {
 		margin: 0.35rem 0 0;
 		padding-inline-start: 1.25rem;
-		color: #cbd5e1;
+		color: var(--text-secondary);
 	}
 
 	.tip-card__steps li {
-		margin-bottom: 0.2rem;
+		margin-bottom: 0.18rem;
 	}
 
 	@media (pointer: coarse) {
-		.category-badge {
-			min-block-size: 1.9rem;
-			padding-inline: 0.65rem;
+		.pin-btn {
+			width: 2.2rem;
+			height: 2.2rem;
 		}
 
-		.pin-btn {
-			min-block-size: 2.15rem;
-			padding-inline: 0.65rem;
+		.meta-link {
+			min-block-size: 1.75rem;
+			display: inline-flex;
+			align-items: center;
 		}
 	}
 
@@ -385,11 +367,12 @@
 			background: #ffffff !important;
 			color: #000000 !important;
 			border: 1px solid #cbd5e1 !important;
+			border-inline-start: 1px solid #cbd5e1 !important;
 			box-shadow: none !important;
 			break-inside: avoid;
 			page-break-inside: avoid;
 			padding: 0.65rem 0.75rem !important;
-			gap: 0.35rem !important;
+			gap: 0.3rem !important;
 		}
 
 		.tip-card__action {
@@ -397,10 +380,10 @@
 			font-size: 0.88rem !important;
 		}
 
-		.tip-card__goal {
+		.tip-card__goal,
+		.tip-card__context {
 			color: #334155 !important;
 			font-size: 0.78rem !important;
-			line-height: 1.4 !important;
 		}
 
 		.tip-card__steps ol {
@@ -414,11 +397,9 @@
 		}
 
 		.tip-card__caveat {
-			background: #fefce8 !important;
-			border: 1px solid #fde047 !important;
+			border-inline-start-color: #ca8a04 !important;
 			color: #713f12 !important;
 			font-size: 0.74rem !important;
-			padding: 0.35rem 0.5rem !important;
 		}
 	}
 </style>

@@ -35,48 +35,45 @@
 		display: inline-flex;
 		align-items: center;
 		justify-content: center;
-		padding: 0.22rem 0.52rem;
-		font-family: ui-monospace, 'Cascadia Code', 'Source Code Pro', Menlo, Consolas, monospace;
-		font-size: 0.76rem;
+		padding: 0.2rem 0.48rem;
+		font-family: var(--font-mono);
+		font-size: var(--text-xs);
 		font-weight: 700;
-		letter-spacing: 0.02em;
-		line-height: 1.2;
-		border-radius: 0.3rem;
-		background: #1e222b;
-		color: #f1f5f9;
-		border: 1px solid #363e4d;
-		box-shadow: 0 2px 0 #0b0d12;
+		letter-spacing: 0.015em;
+		line-height: 1.25;
+		border-radius: var(--radius-xs);
+		background: var(--bg-elevated);
+		color: var(--text-primary);
+		border: 1px solid var(--border-default);
+		box-shadow: 0 1px 0 var(--bg-canvas);
 		max-inline-size: 100%;
 		text-align: center;
 		margin: 0;
 	}
 
 	.keycap--encoder {
-		border-radius: 999px;
-		padding-inline: 0.6rem;
-		background: #1a1e26;
-		border-color: #475569;
+		border-radius: var(--radius-pill);
+		padding-inline: 0.56rem;
+		border-color: var(--border-strong);
 	}
 
 	.keycap--interactive {
 		cursor: pointer;
 		transition:
-			transform 0.1s ease,
-			border-color 0.15s ease,
-			background-color 0.15s ease;
+			border-color 0.14s ease,
+			background-color 0.14s ease;
 	}
 
 	.keycap--interactive:hover:not(:disabled) {
-		border-color: #94a3b8;
-		transform: translateY(-1px);
+		border-color: var(--text-muted);
 	}
 
-	/* Active/selected state is the ONLY place bright orange appears on keycaps */
+	/* Active state meets WCAG AA (5.18:1 #fff on #c2410c) */
 	.keycap--active {
-		background: #ea580c;
+		background: var(--accent-active);
 		color: #ffffff;
-		border-color: #fdba74;
-		box-shadow: 0 0 0.5rem rgba(249, 115, 22, 0.45);
+		border-color: var(--accent-soft);
+		box-shadow: none;
 	}
 
 	@media (pointer: coarse) {

@@ -16,7 +16,7 @@
 	import Keycap from '#lib/components/Keycap.svelte';
 	import { pinnedStore } from '#lib/stores/pinned.svelte.js';
 	import { uiStore } from '#lib/stores/ui.svelte.js';
-	import { Star, Printer, SlidersHorizontal, Plus, Sparkles, Layers } from '@lucide/svelte';
+	import { Star, Printer, SlidersHorizontal, Plus, X } from '@lucide/svelte';
 
 	const tips = rawTips as Tip[];
 	const aliasesMap = rawAliases as TipAliasesMap;
@@ -149,22 +149,29 @@
 		return list;
 	});
 
+	const starterEssentialsIds = tips
+		.filter((t) => t.tier === 'essential')
+		.slice(0, 12)
+		.map((t) => t.id);
+	const starterChopIds = tips.filter((t) => t.category === 'Sample Edit & Chop').map((t) => t.id);
+	const starterFxIds = tips
+		.filter((t) => t.category === 'FX & Routing')
+		.slice(0, 8)
+		.map((t) => t.id);
+
 	function addStarterPack(type: 'essentials' | 'chop' | 'fx') {
-		let ids: string[] = [];
-		if (type === 'essentials') {
-			ids = tips
-				.filter((t) => t.tier === 'essential')
-				.slice(0, 12)
-				.map((t) => t.id);
-		} else if (type === 'chop') {
-			ids = tips.filter((t) => t.category === 'Sample Edit & Chop').map((t) => t.id);
-		} else if (type === 'fx') {
-			ids = tips
-				.filter((t) => t.category === 'FX & Routing')
-				.slice(0, 8)
-				.map((t) => t.id);
+		const map = {
+			essentials: starterEssentialsIds,
+			chop: starterChopIds,
+			fx: starterFxIds
+		};
+		pinnedStore.addMany(map[type]);
+	}
+
+	function handleWindowKeydown(event: KeyboardEvent) {
+		if (event.key === 'Escape' && uiStore.showPrintModal) {
+			uiStore.closePrintModal();
 		}
-		pinnedStore.addMany(ids);
 	}
 
 	const isGroupedByCategory = $derived(
@@ -251,60 +258,10 @@
 	);
 </script>
 
+<svelte:window onkeydown={handleWindowKeydown} />
+
 <main id="main-content" class="container main-layout" tabindex="-1">
-	<!-- Dedicated "My Studio Sheet" Builder Banner when in Pinned Mode -->
-	{#if isPinnedView}
-		<section class="mysheet-banner" aria-labelledby="mysheet-banner-title">
-			<div class="mysheet-banner__content">
-				<div class="mysheet-banner__header">
-					<Star size={24} class="mysheet-banner__badge star-icon--filled" />
-					<div>
-						<h2 id="mysheet-banner-title" class="mysheet-banner__title">
-							My Custom Studio Sheet ({pinnedStore.ids.length}
-							{pinnedStore.ids.length === 1 ? 'shortcut' : 'shortcuts'})
-						</h2>
-						<p class="mysheet-banner__subtitle">
-							Your curated studio desk reference. Click <strong>Pinned</strong> on any card to remove
-							it, or print a clean 1–2 page PDF for your gear setup.
-						</p>
-					</div>
-				</div>
-
-				<div class="mysheet-banner__actions">
-					<button
-						type="button"
-						class="mysheet-btn mysheet-btn--primary"
-						disabled={pinnedStore.ids.length === 0}
-						onclick={executePrint}
-					>
-						<Printer size={15} />
-						<span>Print / Save as PDF</span>
-					</button>
-
-					{#if pinnedStore.ids.length > 0}
-						<button
-							type="button"
-							class="mysheet-btn mysheet-btn--danger"
-							onclick={handleClearPinned}
-						>
-							Clear All
-						</button>
-					{/if}
-
-					<button
-						type="button"
-						class="mysheet-btn mysheet-btn--secondary"
-						onclick={() => uiStore.setViewMode('all')}
-					>
-						<Layers size={14} />
-						<span>Back to All 101 Shortcuts</span>
-					</button>
-				</div>
-			</div>
-		</section>
-	{/if}
-
-	<!-- Search & Category Tabs Bar -->
+	<!-- Search & Filter Bar -->
 	<search class="search-panel" aria-label="Filter shortcuts by intent, category, or button">
 		<div class="search-input-row">
 			<label for="shortcut-search" class="visually-hidden">
@@ -314,63 +271,98 @@
 				id="shortcut-search"
 				type="search"
 				placeholder={isPinnedView
-					? "Search to filter or add to your sheet (e.g. 'stems', 'resample', 'vinyl sim')..."
-					: "Search shortcuts (e.g. 'stems', 'choke', 'one shot', 'tr-rec', 'dj mode')..."}
+					? "Search to filter or add to your sheet (e.g. 'stems', 'resample')..."
+					: "Search shortcuts (e.g. 'stems', 'choke', 'one shot', 'tr-rec')..."}
 				bind:value={searchQuery}
 				autocomplete="off"
 			/>
-			{#if hasActiveFilters}
-				<button type="button" class="reset-btn" onclick={clearAllFilters}> Reset Filters </button>
+
+			<div class="tier-segmented" role="group" aria-label="Filter by shortcut depth">
+				<button
+					type="button"
+					class="tier-seg-btn"
+					class:tier-seg-btn--active={selectedTier === 'ALL'}
+					aria-pressed={selectedTier === 'ALL'}
+					onclick={() => (selectedTier = 'ALL')}
+				>
+					All
+				</button>
+				<button
+					type="button"
+					class="tier-seg-btn"
+					class:tier-seg-btn--active={selectedTier === 'essential'}
+					aria-pressed={selectedTier === 'essential'}
+					onclick={() => (selectedTier = 'essential')}
+				>
+					Essentials
+				</button>
+				<button
+					type="button"
+					class="tier-seg-btn"
+					class:tier-seg-btn--active={selectedTier === 'deep-dive'}
+					aria-pressed={selectedTier === 'deep-dive'}
+					onclick={() => (selectedTier = 'deep-dive')}
+				>
+					Deep Dive
+				</button>
+			</div>
+
+			{#if hasActiveFilters && !isPinnedView}
+				<button type="button" class="ui-btn ui-btn--ghost reset-btn" onclick={clearAllFilters}>
+					Reset
+				</button>
 			{/if}
 
 			<button
 				type="button"
-				class="faceplate-toggle-btn"
+				class="ui-btn faceplate-toggle-btn"
 				class:faceplate-toggle-btn--active={uiStore.showFaceplate}
 				onclick={() => uiStore.toggleFaceplate()}
 				aria-pressed={uiStore.showFaceplate}
 				aria-label={uiStore.showFaceplate ? 'Hide hardware faceplate' : 'Show hardware faceplate'}
 			>
 				<SlidersHorizontal size={14} />
-				<span>{uiStore.showFaceplate ? 'Hide Faceplate' : 'Show Faceplate'}</span>
+				<span class="faceplate-toggle-label">
+					{uiStore.showFaceplate ? 'Hide Panel' : 'Panel'}
+				</span>
 			</button>
 		</div>
 
-		<!-- Category Filter Tabs -->
-		<div class="category-bar" role="group" aria-label="Filter by workflow category">
-			<button
-				type="button"
-				class="cat-pill"
-				class:cat-pill--active={selectedCategory === 'ALL'}
-				aria-pressed={selectedCategory === 'ALL'}
-				onclick={() => (selectedCategory = 'ALL')}
-			>
-				All ({tips.length})
-			</button>
-			{#each CATEGORIES as cat (cat)}
+		<div class="category-bar-wrap">
+			<div class="category-bar" role="group" aria-label="Filter by workflow category">
 				<button
 					type="button"
 					class="cat-pill"
-					class:cat-pill--active={selectedCategory === cat}
-					aria-pressed={selectedCategory === cat}
-					onclick={() => (selectedCategory = selectedCategory === cat ? 'ALL' : cat)}
+					class:cat-pill--active={selectedCategory === 'ALL'}
+					aria-pressed={selectedCategory === 'ALL'}
+					onclick={() => (selectedCategory = 'ALL')}
 				>
-					{cat}
+					All
 				</button>
-			{/each}
+				{#each CATEGORIES as cat (cat)}
+					<button
+						type="button"
+						class="cat-pill"
+						class:cat-pill--active={selectedCategory === cat}
+						aria-pressed={selectedCategory === cat}
+						onclick={() => (selectedCategory = selectedCategory === cat ? 'ALL' : cat)}
+					>
+						{cat}
+					</button>
+				{/each}
+			</div>
 		</div>
 
-		<!-- Active Hardware Button Filter Bar -->
 		{#if activeButtons.length > 0}
 			<div class="active-hw-bar">
-				<span class="active-hw-bar__label">Hardware filter:</span>
+				<span class="active-hw-bar__label">Buttons:</span>
 				<div class="active-hw-bar__chips">
 					{#each activeButtons as btn (btn)}
 						<Keycap label="{btn} ✕" active={true} onclick={() => toggleHardwareButton(btn)} />
 					{/each}
 				</div>
 				<button type="button" class="clear-hw-link" onclick={() => (activeButtons = [])}>
-					Clear buttons
+					Clear
 				</button>
 			</div>
 		{/if}
@@ -466,113 +458,67 @@
 			<div class="results-header">
 				<h2 id="results-heading" class="results-title">
 					{#if isPinnedView}
-						My Pinned Cheat Sheet ({filteredTips.length})
+						My Sheet · {pinnedStore.ids.length} pinned
 					{:else if selectedCategory !== 'ALL'}
-						{selectedCategory} ({filteredTips.length})
+						{selectedCategory} · {filteredTips.length}
 					{:else if hasActiveFilters}
-						Matching Shortcuts ({filteredTips.length})
+						{filteredTips.length} matching
 					{:else}
-						All Workflows ({filteredTips.length} shortcuts)
+						All Workflows
 					{/if}
 				</h2>
 
-				<div class="results-header__controls">
-					<div class="tier-segmented" role="group" aria-label="Filter by shortcut depth">
+				{#if isPinnedView}
+					<div class="results-header__controls">
 						<button
 							type="button"
-							class="tier-seg-btn"
-							class:tier-seg-btn--active={selectedTier === 'ALL'}
-							aria-pressed={selectedTier === 'ALL'}
-							onclick={() => (selectedTier = 'ALL')}
+							class="ui-btn ui-btn--primary"
+							disabled={pinnedStore.ids.length === 0}
+							onclick={executePrint}
 						>
-							All
+							<Printer size={14} />
+							<span>Print PDF</span>
 						</button>
-						<button
-							type="button"
-							class="tier-seg-btn"
-							class:tier-seg-btn--active={selectedTier === 'essential'}
-							aria-pressed={selectedTier === 'essential'}
-							onclick={() => (selectedTier = 'essential')}
-						>
-							Essentials
-						</button>
-						<button
-							type="button"
-							class="tier-seg-btn"
-							class:tier-seg-btn--active={selectedTier === 'deep-dive'}
-							aria-pressed={selectedTier === 'deep-dive'}
-							onclick={() => (selectedTier = 'deep-dive')}
-						>
-							Deep Dive
-						</button>
-					</div>
 
-					{#if isPinnedView && pinnedStore.ids.length > 0}
-						<button type="button" class="unpin-all-btn" onclick={handleClearPinned}>
-							Clear Pinned
-						</button>
-					{/if}
-				</div>
+						{#if pinnedStore.ids.length > 0}
+							<button type="button" class="ui-btn ui-btn--danger" onclick={handleClearPinned}>
+								Clear
+							</button>
+						{/if}
+					</div>
+				{/if}
 			</div>
 
 			{#if filteredTips.length === 0}
 				{#if isPinnedView && availableUnpinnedTips.length > 0}
-					<div class="empty-pinned-notice">
-						<p>
-							None of your currently pinned shortcuts match this filter. Showing <strong
-								>{availableUnpinnedTips.length}</strong
-							>
-							available shortcuts below from the master library that you can add:
-						</p>
-					</div>
+					<p class="empty-pinned-notice">
+						No pinned shortcuts match — showing {availableUnpinnedTips.length} matches from the master
+						library below. Click the star on any card to pin it.
+					</p>
 				{:else if isPinnedView && pinnedStore.ids.length === 0}
-					<div class="empty-state empty-state--mysheet">
-						<div class="starter-badge">
-							<Sparkles size={20} class="starter-badge-icon" />
-						</div>
-						<h3>Your Custom Studio Sheet is Empty</h3>
-						<p>
-							Build your personal desk reference. Search any workflow above (e.g. <em>"stems"</em>,
-							<em>"resample"</em>, <em>"vinyl sim"</em>) to add shortcuts, or pick a starter kit:
-						</p>
+					<div class="empty-state">
+						<h3>Your sheet is empty</h3>
+						<p>Search above to add shortcuts, or load a starter kit:</p>
 						<div class="starter-kits-row">
-							<button
-								type="button"
-								class="starter-kit-btn"
-								onclick={() => addStarterPack('essentials')}
-							>
+							<button type="button" class="ui-btn" onclick={() => addStarterPack('essentials')}>
 								<Plus size={14} />
-								<span>Add 12 Essentials</span>
+								<span>Essentials ({starterEssentialsIds.length})</span>
 							</button>
-							<button type="button" class="starter-kit-btn" onclick={() => addStarterPack('chop')}>
+							<button type="button" class="ui-btn" onclick={() => addStarterPack('chop')}>
 								<Plus size={14} />
-								<span>Sample Edit & Chop (6)</span>
+								<span>Sample Edit & Chop ({starterChopIds.length})</span>
 							</button>
-							<button type="button" class="starter-kit-btn" onclick={() => addStarterPack('fx')}>
+							<button type="button" class="ui-btn" onclick={() => addStarterPack('fx')}>
 								<Plus size={14} />
-								<span>FX & Routing (8)</span>
-							</button>
-						</div>
-						<div class="starter-browse-row">
-							<button
-								type="button"
-								class="starter-browse-btn"
-								onclick={() => uiStore.setViewMode('all')}
-							>
-								<Layers size={14} />
-								<span>Browse All 101 Shortcuts</span>
+								<span>FX & Routing ({starterFxIds.length})</span>
 							</button>
 						</div>
 					</div>
 				{:else}
 					<div class="empty-state">
-						<h3>No matching shortcuts found</h3>
-						<p>
-							Try removing one of the selected faceplate buttons or broadening your search term.
-						</p>
-						<button type="button" class="tool-btn" onclick={clearAllFilters}>
-							Reset Filters
-						</button>
+						<h3>No matching shortcuts</h3>
+						<p>Remove a selected button or broaden your search term.</p>
+						<button type="button" class="ui-btn" onclick={clearAllFilters}>Reset Filters</button>
 					</div>
 				{/if}
 			{:else if isGroupedByCategory}
@@ -629,20 +575,9 @@
 
 			{#if isPinnedView && availableUnpinnedTips.length > 0}
 				<section class="unpinned-section" aria-label="Available shortcuts from master library">
-					<div class="unpinned-section__header">
-						<div class="unpinned-title-group">
-							<Plus size={16} class="unpinned-icon" />
-							<div>
-								<h3 class="unpinned-title">
-									Available in Master Library ({availableUnpinnedTips.length})
-								</h3>
-								<p class="unpinned-subtitle">
-									Matching shortcuts not yet in your sheet. Click the <strong>Star</strong> on any card
-									to add it.
-								</p>
-							</div>
-						</div>
-					</div>
+					<h3 class="unpinned-title">
+						Available in Master Library ({availableUnpinnedTips.length})
+					</h3>
 
 					<ul class="tips-grid" role="list">
 						{#each availableUnpinnedTips as tip (tip.id)}
@@ -670,44 +605,58 @@
 
 {#if uiStore.showPrintModal}
 	<div
-		class="modal-backdrop"
-		onclick={() => uiStore.closePrintModal()}
-		onkeydown={(e) => e.key === 'Escape' && uiStore.closePrintModal()}
+		class="ui-modal-backdrop"
+		onclick={(e) => {
+			if (e.target === e.currentTarget) uiStore.closePrintModal();
+		}}
 		role="presentation"
 	>
 		<div
-			class="modal-box"
+			class="ui-modal-box print-modal-box"
 			role="dialog"
 			tabindex="-1"
 			aria-modal="true"
 			aria-labelledby="print-modal-title"
-			onclick={(e) => e.stopPropagation()}
-			onkeydown={(e) => e.stopPropagation()}
 		>
-			<h3 id="print-modal-title" class="modal-title">Print / Export to PDF</h3>
-			<p class="modal-desc">
-				You have <strong>{pinnedStore.ids.length}</strong> shortcuts pinned to your custom studio sheet.
-				Which view would you like to print?
-			</p>
+			<div class="ui-modal-header">
+				<div>
+					<h2 id="print-modal-title" class="ui-modal-title">Print / Export PDF</h2>
+					<p class="ui-modal-subtitle">
+						{pinnedStore.ids.length} shortcuts pinned in My Sheet
+					</p>
+				</div>
+				<button
+					type="button"
+					class="ui-modal-close"
+					onclick={() => uiStore.closePrintModal()}
+					aria-label="Close print dialog"
+				>
+					<X size={18} />
+				</button>
+			</div>
 
-			<div class="modal-actions">
-				<button type="button" class="modal-btn modal-btn--primary" onclick={printMySheet}>
-					<span class="modal-btn__main">
-						<Star size={16} class="star-icon--filled" />
-						<span>Print My Pinned Sheet ({pinnedStore.ids.length} shortcuts)</span>
-					</span>
-					<span class="modal-btn__sub">Recommended: Clean 1–2 page studio desk reference</span>
+			<div class="print-modal-options">
+				<button
+					type="button"
+					class="ui-btn ui-btn--primary print-choice-btn"
+					onclick={printMySheet}
+				>
+					<Star size={15} class="star-icon--filled" />
+					<span>Print My Sheet ({pinnedStore.ids.length})</span>
 				</button>
 
-				<button type="button" class="modal-btn modal-btn--secondary" onclick={printCurrentView}>
-					<span class="modal-btn__main">
-						<Printer size={16} />
-						<span>Print Current View ({filteredTips.length} shortcuts)</span>
-					</span>
-					<span class="modal-btn__sub">Prints all matching cards in your current filter</span>
+				<button type="button" class="ui-btn print-choice-btn" onclick={printCurrentView}>
+					<Printer size={15} />
+					<span>Print Current View ({filteredTips.length})</span>
 				</button>
+			</div>
 
-				<button type="button" class="modal-cancel-btn" onclick={() => uiStore.closePrintModal()}>
+			<div class="ui-modal-actions">
+				<button
+					type="button"
+					class="ui-btn ui-btn--ghost"
+					onclick={() => uiStore.closePrintModal()}
+				>
 					Cancel
 				</button>
 			</div>
@@ -716,268 +665,228 @@
 {/if}
 
 <style>
-	.faceplate-toggle-btn {
-		display: inline-flex;
-		align-items: center;
-		gap: 0.35rem;
-		padding: 0.52rem 0.85rem;
-		font-size: 0.8rem;
-		font-weight: 600;
-		color: #cbd5e1;
-		background: #171b22;
-		border: 1px solid #2e3748;
-		border-radius: 0.45rem;
-		cursor: pointer;
-		white-space: nowrap;
-		transition: all 0.15s ease;
-	}
-
-	.faceplate-toggle-btn:hover {
-		color: #ffffff;
-		background: #1e2430;
-		border-color: #475569;
-	}
-
-	.faceplate-toggle-btn--active {
-		background: rgba(234, 88, 12, 0.14);
-		border-color: #ea580c;
-		color: #fdba74;
-	}
-
 	.main-layout {
-		padding-block: 1rem 3rem;
+		padding-block: 0.9rem 2rem;
 	}
 
-	/* Search & Category Tabs Section */
+	/* Borderless, compact search & filter strip */
 	.search-panel {
-		container-type: inline-size;
-		container-name: search-panel;
 		display: flex;
 		flex-direction: column;
-		gap: 0.65rem;
-		padding: clamp(0.75rem, 2vw, 0.95rem);
-		margin-bottom: 1.25rem;
-		background: #13161c;
-		border: 1px solid #222731;
-		border-radius: 0.7rem;
+		gap: 0.55rem;
+		margin-bottom: 1rem;
+		padding-bottom: 0.85rem;
+		border-bottom: 1px solid var(--border-subtle);
 	}
 
 	.search-input-row {
 		display: flex;
 		flex-wrap: wrap;
+		align-items: center;
 		gap: 0.5rem;
-		align-items: safe center;
 	}
 
-	.search-input-row input[type='search'] {
-		margin: 0;
-		flex: 1 1 200px;
+	#shortcut-search {
+		flex: 1 1 240px;
 		min-inline-size: 0;
-		padding: 0.62rem 0.9rem;
-		background: #0b0d12;
-		border: 1px solid #2b3240;
-		border-radius: 0.45rem;
-		color: #f8fafc;
-		font-size: 0.92rem;
+		height: 2.25rem;
+		padding: 0 0.8rem;
+		font-size: var(--text-base);
+		background: var(--bg-surface);
+		color: var(--text-primary);
+		border: 1px solid var(--border-default);
+		border-radius: var(--radius-sm);
 	}
 
-	.search-input-row input[type='search']::placeholder {
-		color: #64748b;
+	#shortcut-search::placeholder {
+		color: var(--text-subtle);
+	}
+
+	#shortcut-search:focus {
+		border-color: var(--accent-hover);
+		outline: none;
+	}
+
+	.tier-segmented {
+		display: inline-flex;
+		align-items: center;
+		background: var(--bg-surface);
+		border: 1px solid var(--border-subtle);
+		border-radius: var(--radius-sm);
+		padding: 0.14rem;
+		gap: 0.14rem;
+		flex-shrink: 0;
+	}
+
+	.tier-seg-btn {
+		padding: 0.34rem 0.62rem;
+		font-size: var(--text-xs);
+		font-weight: 600;
+		color: var(--text-muted);
+		background: transparent;
+		border: 0;
+		border-radius: var(--radius-xs);
+		cursor: pointer;
+		line-height: 1;
+		white-space: nowrap;
+		transition:
+			background-color 0.14s ease,
+			color 0.14s ease;
+	}
+
+	.tier-seg-btn:hover {
+		color: var(--text-primary);
+	}
+
+	.tier-seg-btn--active {
+		background: var(--bg-elevated);
+		color: var(--text-primary);
 	}
 
 	.reset-btn {
-		padding: 0.48rem 0.85rem;
-		font-size: 0.78rem;
-		font-weight: 700;
-		background: #1e232d;
-		border: 1px solid #384152;
-		color: #f8fafc;
-		border-radius: 0.38rem;
-		cursor: pointer;
-		margin: 0;
-		width: auto;
-		white-space: nowrap;
+		height: 2.25rem;
+		padding-inline: 0.65rem;
+	}
+
+	.faceplate-toggle-btn {
+		height: 2.25rem;
+		flex-shrink: 0;
+	}
+
+	.faceplate-toggle-btn--active {
+		background: var(--accent-tint);
+		border-color: var(--accent-border);
+		color: var(--accent-soft);
+	}
+
+	.category-bar-wrap {
+		position: relative;
 	}
 
 	.category-bar {
 		display: flex;
-		flex-wrap: nowrap;
-		overflow-x: auto;
-		overscroll-behavior-x: contain;
-		scrollbar-width: thin;
-		gap: 0.38rem;
-		padding-bottom: 0.15rem;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 0.35rem;
 	}
 
 	.cat-pill {
-		flex-shrink: 0;
-		padding: 0.28rem 0.65rem;
-		font-size: 0.75rem;
+		padding: 0.28rem 0.6rem;
+		font-size: var(--text-xs);
 		font-weight: 600;
-		color: #94a3b8;
-		background: #181c24;
-		border: 1px solid #262c38;
-		border-radius: 0.35rem;
+		color: var(--text-muted);
+		background: transparent;
+		border: 1px solid transparent;
+		border-radius: var(--radius-xs);
 		cursor: pointer;
-		margin: 0;
-		width: auto;
 		white-space: nowrap;
+		transition:
+			background-color 0.14s ease,
+			border-color 0.14s ease,
+			color 0.14s ease;
 	}
 
-	.cat-pill:hover:not(:disabled) {
-		color: #f1f5f9;
-		border-color: #475569;
+	.cat-pill:hover {
+		color: var(--text-primary);
+		background: var(--bg-elevated);
 	}
 
 	.cat-pill--active {
-		color: #ffffff;
-		background: #ea580c;
-		border-color: #fb923c;
-	}
-
-	/* Fallback media query for wider screens */
-	@media (min-width: 640px) {
-		.category-bar {
-			flex-wrap: wrap;
-			overflow-x: visible;
-			padding-bottom: 0;
-		}
-	}
-
-	/* Size-aware container query override */
-	@supports (container-type: inline-size) {
-		@media (min-width: 640px) {
-			.category-bar {
-				flex-wrap: nowrap;
-				overflow-x: auto;
-			}
-		}
-
-		@container search-panel (min-width: 560px) {
-			.category-bar {
-				flex-wrap: wrap;
-				overflow-x: visible;
-				padding-bottom: 0;
-			}
-		}
+		color: var(--text-primary);
+		background: var(--bg-elevated);
+		border-color: var(--border-default);
 	}
 
 	.active-hw-bar {
 		display: flex;
 		flex-wrap: wrap;
-		align-items: safe center;
-		gap: 0.5rem;
-		padding: 0.45rem 0.7rem;
-		background: rgba(234, 88, 12, 0.08);
-		border: 1px solid rgba(234, 88, 12, 0.3);
-		border-radius: 0.42rem;
+		align-items: center;
+		gap: 0.45rem;
+		padding-top: 0.2rem;
 	}
 
 	.active-hw-bar__label {
-		font-size: 0.75rem;
-		font-weight: 700;
-		color: #fdba74;
+		font-size: var(--text-xs);
+		font-weight: 600;
+		color: var(--text-subtle);
 	}
 
 	.active-hw-bar__chips {
 		display: flex;
 		flex-wrap: wrap;
 		gap: 0.35rem;
-		min-inline-size: 0;
 	}
 
 	.clear-hw-link {
-		margin-inline-start: auto;
-		padding: 0.15rem 0.5rem;
-		font-size: 0.72rem;
+		background: none;
+		border: 0;
+		padding: 0.2rem 0.4rem;
+		font-size: var(--text-xs);
 		font-weight: 600;
-		background: transparent;
-		border: 1px solid #ea580c;
-		color: #fdba74;
-		border-radius: 0.3rem;
+		color: var(--text-muted);
 		cursor: pointer;
-		width: auto;
+		text-decoration: underline;
+		text-underline-offset: 2px;
+	}
+
+	.clear-hw-link:hover {
+		color: var(--accent-hover);
 	}
 
 	/* Split Workspace */
 	.workspace {
 		display: grid;
-		grid-template-columns: minmax(0, 1fr);
-		gap: 1.5rem;
+		grid-template-columns: 1fr;
+		gap: 1.25rem;
 		align-items: start;
 	}
 
-	.workspace__panel,
+	.workspace__panel {
+		min-inline-size: 0;
+	}
+
 	.workspace__results {
 		min-inline-size: 0;
 	}
 
 	.mobile-panel-bar {
 		display: flex;
-		align-items: safe center;
+		align-items: center;
 		justify-content: space-between;
 		gap: 0.5rem;
-		margin-top: 0.65rem;
-		padding: 0.55rem 0.75rem;
-		background: #13161c;
-		border: 1px solid #262c38;
-		border-radius: 0.55rem;
+		margin-top: 0.6rem;
+		padding-inline: 0.15rem;
 	}
 
 	.mobile-jump-link {
-		font-size: 0.78rem;
-		font-weight: 700;
-		color: #fdba74;
+		font-size: var(--text-sm);
+		font-weight: 600;
+		color: var(--accent-soft);
 		text-decoration: none;
 	}
 
-	.mobile-jump-link:hover {
-		text-decoration: underline;
-	}
-
 	.mobile-hide-btn {
-		padding: 0.25rem 0.65rem;
-		font-size: 0.74rem;
+		background: none;
+		border: 0;
+		padding: 0.2rem 0.4rem;
+		font-size: var(--text-xs);
 		font-weight: 600;
-		color: #cbd5e1;
-		background: #1c2029;
-		border: 1px solid #2e3543;
-		border-radius: 0.35rem;
+		color: var(--text-muted);
 		cursor: pointer;
-		margin: 0;
-		width: auto;
 	}
 
 	@media (min-width: 860px) {
 		.workspace--with-panel {
-			grid-template-columns: minmax(340px, 390px) minmax(0, 1fr);
+			grid-template-columns: minmax(320px, 410px) 1fr;
+			gap: 1.5rem;
 		}
 
 		.workspace__panel {
 			position: sticky;
-			top: 4.5rem;
-			max-height: calc(100dvh - 5.25rem);
+			top: 3.9rem;
+			max-height: calc(100dvh - 4.75rem);
 			overflow-y: auto;
-			overscroll-behavior: contain;
 			scrollbar-width: thin;
-			scrollbar-color: #334155 transparent;
-		}
-
-		.workspace__panel::-webkit-scrollbar {
-			width: 5px;
-		}
-
-		.workspace__panel::-webkit-scrollbar-track {
-			background: transparent;
-		}
-
-		.workspace__panel::-webkit-scrollbar-thumb {
-			background-color: #334155;
-			border-radius: 999px;
-		}
-
-		.workspace__panel::-webkit-scrollbar-thumb:hover {
-			background-color: #475569;
 		}
 
 		.mobile-panel-bar {
@@ -985,176 +894,90 @@
 		}
 	}
 
-	@media (min-width: 1120px) {
-		.workspace--with-panel {
-			grid-template-columns: 430px minmax(0, 1fr);
-		}
-	}
-
+	/* Results Header */
 	.results-header {
 		display: flex;
 		flex-wrap: wrap;
-		align-items: safe center;
+		align-items: center;
 		justify-content: space-between;
-		gap: 0.5rem;
+		gap: 0.6rem;
 		margin-bottom: 0.85rem;
-		scroll-margin-top: 5rem;
 	}
 
 	.results-title {
 		margin: 0;
-		font-size: 1rem;
-		font-weight: 800;
-		color: #cbd5e1;
+		font-size: var(--text-sm);
+		font-weight: 700;
+		letter-spacing: 0.04em;
+		text-transform: uppercase;
+		color: var(--text-subtle);
 	}
 
 	.results-header__controls {
 		display: flex;
-		flex-wrap: wrap;
 		align-items: center;
-		gap: 0.5rem;
+		gap: 0.45rem;
 	}
 
-	.tier-segmented {
-		display: inline-flex;
-		align-items: center;
-		padding: 0.14rem;
-		background: #13161c;
-		border: 1px solid #262c38;
-		border-radius: 0.42rem;
-		gap: 0.12rem;
-	}
-
-	.tier-seg-btn {
-		padding: 0.18rem 0.55rem;
-		font-size: 0.72rem;
-		font-weight: 700;
-		color: #94a3b8;
-		background: transparent;
-		border: 0;
-		border-radius: 0.3rem;
-		cursor: pointer;
-		margin: 0;
-		transition:
-			color 0.12s ease,
-			background-color 0.12s ease;
-	}
-
-	.tier-seg-btn:hover:not(:disabled) {
-		color: #e2e8f0;
-	}
-
-	.tier-seg-btn--active {
-		background: #232834;
-		color: #fdba74;
-		box-shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
-	}
-
-	.unpin-all-btn {
-		padding: 0.2rem 0.6rem;
-		font-size: 0.74rem;
-		background: transparent;
-		border: 1px solid #384152;
-		color: #94a3b8;
-		border-radius: 0.3rem;
-		cursor: pointer;
-		margin: 0;
-		width: auto;
-	}
-
-	/* Categorized Sections for Unfiltered Default View */
+	/* Grouped Category Sections */
 	.category-sections {
 		display: flex;
 		flex-direction: column;
-		gap: 1.75rem;
-	}
-
-	.category-group {
-		display: flex;
-		flex-direction: column;
-		gap: 0.65rem;
+		gap: 1.5rem;
 	}
 
 	.category-group__header {
 		display: flex;
-		align-items: center;
+		align-items: baseline;
+		justify-content: space-between;
 		gap: 0.5rem;
 		padding-bottom: 0.35rem;
-		border-bottom: 1px solid #1f2430;
+		margin-bottom: 0.65rem;
+		border-bottom: 1px solid var(--border-subtle);
 	}
 
 	.category-group__title {
 		margin: 0;
-		font-size: 0.92rem;
-		font-weight: 800;
-		letter-spacing: 0.02em;
-		color: #f1f5f9;
+		font-size: var(--text-sm);
+		font-weight: 700;
+		color: var(--text-secondary);
 	}
 
 	.category-group__count {
-		font-size: 0.7rem;
-		font-weight: 700;
-		color: #94a3b8;
-		background: #181c24;
-		border: 1px solid #262c38;
-		padding: 0.08rem 0.45rem;
-		border-radius: 999px;
+		font-size: var(--text-xs);
+		color: var(--text-subtle);
+		font-variant-numeric: tabular-nums;
 	}
 
 	.tips-grid {
 		list-style: none;
+		margin: 0;
 		padding: 0;
-		margin: 0;
 		display: grid;
-		grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr));
-		gap: 0.8rem;
+		grid-template-columns: repeat(auto-fill, minmax(min(100%, 290px), 1fr));
+		gap: 0.7rem;
 	}
 
-	.tips-grid li {
-		list-style: none;
-		margin: 0;
-		display: grid;
-	}
-
+	/* Empty & Unpinned States */
 	.empty-state {
 		text-align: center;
-		padding: 2.5rem 1.25rem;
-		background: #13161c;
-		border: 1px dashed #2e3543;
-		border-radius: 0.7rem;
+		padding: 2rem 1.25rem;
+		background: var(--bg-surface);
+		border: 1px dashed var(--border-default);
+		border-radius: var(--radius-md);
 	}
 
 	.empty-state h3 {
-		margin-bottom: 0.5rem;
+		margin: 0 0 0.35rem;
+		font-size: var(--text-md);
+		color: var(--text-primary);
 	}
 
 	.empty-state p {
-		color: #94a3b8;
-		max-width: 45ch;
-		margin-inline: auto;
-	}
-
-	/* Empty State & Starter Kits */
-	.empty-state--mysheet {
-		background: linear-gradient(180deg, #13161c 0%, #161a23 100%);
-		border: 1px solid #2a3344;
-		padding: 2.25rem 1.5rem;
-	}
-
-	.starter-badge {
-		display: inline-flex;
-		align-items: center;
-		justify-content: center;
-		width: 2.5rem;
-		height: 2.5rem;
-		border-radius: 50%;
-		background: rgba(234, 88, 12, 0.12);
-		border: 1px solid rgba(234, 88, 12, 0.3);
-		margin-bottom: 0.75rem;
-	}
-
-	:global(.starter-badge-icon) {
-		color: #f97316;
+		margin: 0 auto 1rem;
+		max-width: 42ch;
+		font-size: var(--text-sm);
+		color: var(--text-muted);
 	}
 
 	.starter-kits-row {
@@ -1162,165 +985,106 @@
 		flex-wrap: wrap;
 		align-items: center;
 		justify-content: center;
-		gap: 0.6rem;
-		margin-top: 1.25rem;
-		margin-bottom: 1rem;
-	}
-
-	.starter-kit-btn {
-		display: inline-flex;
-		align-items: center;
-		gap: 0.38rem;
-		padding: 0.45rem 0.85rem;
-		font-size: 0.78rem;
-		font-weight: 700;
-		color: #fdba74;
-		background: #1b202a;
-		border: 1px solid rgba(234, 88, 12, 0.35);
-		border-radius: 0.45rem;
-		cursor: pointer;
-		transition: all 0.15s ease;
-	}
-
-	.starter-kit-btn:hover {
-		background: rgba(234, 88, 12, 0.18);
-		border-color: #ea580c;
-		color: #ffffff;
-		transform: translateY(-1px);
-	}
-
-	.starter-browse-row {
-		display: flex;
-		justify-content: center;
-		margin-top: 0.75rem;
-	}
-
-	.starter-browse-btn {
-		display: inline-flex;
-		align-items: center;
-		gap: 0.45rem;
-		padding: 0.45rem 1rem;
-		font-size: 0.8rem;
-		font-weight: 600;
-		color: #94a3b8;
-		background: #141822;
-		border: 1px solid #273042;
-		border-radius: 0.45rem;
-		cursor: pointer;
-		transition: all 0.15s ease;
-	}
-
-	.starter-browse-btn:hover {
-		background: #1a202c;
-		border-color: #ea580c;
-		color: #f8fafc;
-	}
-
-	.tool-btn {
-		display: inline-flex;
-		align-items: center;
-		justify-content: center;
-		gap: 0.4rem;
-		padding: 0.45rem 0.95rem;
-		font-size: 0.8rem;
-		font-weight: 600;
-		background: #141822;
-		border: 1px solid #273042;
-		border-radius: 0.45rem;
-		color: #94a3b8;
-		cursor: pointer;
-		margin-top: 1rem;
-		transition: all 0.15s ease;
-	}
-
-	.tool-btn:hover {
-		background: #1a202c;
-		border-color: #ea580c;
-		color: #ffffff;
+		gap: 0.5rem;
 	}
 
 	.empty-pinned-notice {
-		background: #151921;
-		border: 1px solid #252d3d;
-		border-radius: 0.5rem;
-		padding: 0.75rem 1rem;
-		margin-bottom: 1.25rem;
-		font-size: 0.82rem;
-		color: #94a3b8;
-		line-height: 1.4;
+		margin: 0 0 1rem;
+		padding: 0.65rem 0.85rem;
+		font-size: var(--text-sm);
+		color: var(--text-muted);
+		background: var(--bg-surface);
+		border-inline-start: 2px solid var(--border-strong);
+		border-radius: var(--radius-xs);
 	}
 
-	.empty-pinned-notice strong {
-		color: #f1f5f9;
-	}
-
-	/* Unpinned "Available in Master Library" Section */
 	.unpinned-section {
-		margin-top: 2rem;
-		padding-top: 1.5rem;
-		border-top: 1px dashed #262e3d;
-	}
-
-	.unpinned-section__header {
-		display: flex;
-		align-items: center;
-		justify-content: space-between;
-		gap: 0.75rem;
-		margin-bottom: 1rem;
-	}
-
-	.unpinned-title-group {
-		display: flex;
-		align-items: flex-start;
-		gap: 0.6rem;
-	}
-
-	:global(.unpinned-icon) {
-		color: #ea580c;
-		margin-top: 0.2rem;
-		flex-shrink: 0;
+		margin-top: 1.75rem;
+		padding-top: 1.15rem;
+		border-top: 1px dashed var(--border-default);
 	}
 
 	.unpinned-title {
-		margin: 0;
-		font-size: 0.95rem;
-		font-weight: 800;
-		color: #f1f5f9;
-		letter-spacing: 0.01em;
+		margin: 0 0 0.75rem;
+		font-size: var(--text-sm);
+		font-weight: 700;
+		color: var(--text-secondary);
 	}
 
-	.unpinned-subtitle {
-		margin: 0.15rem 0 0 0;
-		font-size: 0.76rem;
-		color: #94a3b8;
+	/* Print Choice Modal */
+	.print-modal-box {
+		max-width: 430px;
+	}
+
+	.print-modal-options {
+		display: flex;
+		flex-direction: column;
+		gap: 0.55rem;
+		margin-top: 1rem;
+	}
+
+	.print-choice-btn {
+		justify-content: flex-start;
+		padding: 0.65rem 0.9rem;
+	}
+
+	/* Mobile refinements */
+	@media (max-width: 640px) {
+		.category-bar-wrap::after {
+			content: '';
+			position: absolute;
+			top: 0;
+			right: 0;
+			bottom: 0;
+			width: 1.75rem;
+			background: linear-gradient(to left, var(--bg-canvas), transparent);
+			pointer-events: none;
+		}
+
+		.category-bar {
+			flex-wrap: nowrap;
+			overflow-x: auto;
+			padding-right: 1.5rem;
+			scrollbar-width: none;
+		}
+
+		.category-bar::-webkit-scrollbar {
+			display: none;
+		}
+
+		.faceplate-toggle-label {
+			display: none;
+		}
+
+		.faceplate-toggle-btn {
+			width: 2.25rem;
+			padding: 0;
+		}
 	}
 
 	@media (pointer: coarse) {
-		.tool-btn {
-			min-block-size: 2.35rem;
-			padding-inline: 0.75rem;
-		}
-
-		.cat-pill {
-			min-block-size: 2.15rem;
-			padding-inline: 0.75rem;
+		.cat-pill,
+		.tier-seg-btn {
+			min-block-size: 2rem;
 		}
 
 		.reset-btn,
 		.clear-hw-link,
 		.mobile-hide-btn {
-			min-block-size: 2.25rem;
+			min-block-size: 2.15rem;
 		}
 	}
 
 	/* Print & Paper Studio Sheet Styles */
+	.print-sheet-header,
+	.print-sheet-table {
+		display: none;
+	}
+
 	@media print {
 		.search-panel,
 		.workspace,
-		.unpin-all-btn,
 		.results-header,
-		.mysheet-banner,
-		.modal-backdrop,
 		.empty-state,
 		.empty-pinned-notice,
 		.unpinned-section {
@@ -1403,7 +1167,7 @@
 		}
 
 		.paper-combo-text {
-			font-family: ui-monospace, 'Cascadia Code', 'Source Code Pro', Menlo, monospace !important;
+			font-family: var(--font-mono) !important;
 			font-weight: 800 !important;
 			font-size: 0.76rem !important;
 			color: #000 !important;
@@ -1433,219 +1197,5 @@
 		.paper-note-empty {
 			color: #94a3b8 !important;
 		}
-	}
-
-	.print-sheet-header,
-	.print-sheet-table {
-		display: none;
-	}
-
-	/* My Studio Sheet Builder Banner */
-	.mysheet-banner {
-		background: linear-gradient(135deg, rgba(234, 88, 12, 0.12), rgba(30, 41, 59, 0.5));
-		border: 1px solid rgba(234, 88, 12, 0.35);
-		border-radius: 0.75rem;
-		padding: 1.15rem 1.35rem;
-		margin-bottom: 1.25rem;
-	}
-
-	.mysheet-banner__content {
-		display: flex;
-		flex-direction: column;
-		gap: 0.9rem;
-	}
-
-	.mysheet-banner__header {
-		display: flex;
-		align-items: flex-start;
-		gap: 0.85rem;
-	}
-
-	:global(.mysheet-banner__badge) {
-		color: #f97316;
-		flex-shrink: 0;
-	}
-
-	.mysheet-banner__title {
-		margin: 0 0 0.25rem 0;
-		font-size: 1.1rem;
-		font-weight: 800;
-		color: #f8fafc;
-	}
-
-	.mysheet-banner__subtitle {
-		margin: 0;
-		font-size: 0.82rem;
-		color: #cbd5e1;
-		line-height: 1.45;
-	}
-
-	.mysheet-banner__actions {
-		display: flex;
-		flex-wrap: wrap;
-		align-items: center;
-		gap: 0.6rem;
-		padding-top: 0.25rem;
-	}
-
-	.mysheet-btn {
-		display: inline-flex;
-		align-items: center;
-		justify-content: center;
-		gap: 0.4rem;
-		padding: 0.45rem 0.9rem;
-		font-size: 0.82rem;
-		font-weight: 600;
-		border-radius: 0.45rem;
-		cursor: pointer;
-		text-decoration: none;
-		border: 1px solid transparent;
-		transition: all 0.15s ease;
-	}
-
-	.mysheet-btn--primary {
-		background: #ea580c;
-		border-color: #f97316;
-		color: #ffffff;
-		font-weight: 700;
-	}
-
-	.mysheet-btn--primary:hover:not(:disabled) {
-		background: #f97316;
-	}
-
-	.mysheet-btn--primary:disabled {
-		opacity: 0.5;
-		cursor: not-allowed;
-	}
-
-	.mysheet-btn--danger {
-		background: rgba(239, 68, 68, 0.12);
-		border-color: rgba(239, 68, 68, 0.3);
-		color: #fca5a5;
-	}
-
-	.mysheet-btn--danger:hover {
-		background: rgba(239, 68, 68, 0.25);
-		color: #fecaca;
-	}
-
-	.mysheet-btn--secondary {
-		background: #141822;
-		border-color: #273042;
-		color: #94a3b8;
-	}
-
-	.mysheet-btn--secondary:hover {
-		background: #1a202c;
-		border-color: #ea580c;
-		color: #f8fafc;
-	}
-
-	/* Print Choice Modal */
-	.modal-backdrop {
-		position: fixed;
-		inset: 0;
-		z-index: 1000;
-		background: rgba(0, 0, 0, 0.75);
-		backdrop-filter: blur(4px);
-		display: flex;
-		align-items: center;
-		justify-content: center;
-		padding: 1rem;
-	}
-
-	.modal-box {
-		background: #13171f;
-		border: 1px solid #2e384d;
-		border-radius: 0.85rem;
-		max-width: 480px;
-		width: 100%;
-		padding: 1.5rem;
-		box-shadow: 0 20px 40px rgba(0, 0, 0, 0.6);
-	}
-
-	.modal-title {
-		margin: 0 0 0.5rem 0;
-		font-size: 1.15rem;
-		font-weight: 800;
-		color: #f8fafc;
-	}
-
-	.modal-desc {
-		margin: 0 0 1.25rem 0;
-		font-size: 0.85rem;
-		color: #94a3b8;
-		line-height: 1.45;
-	}
-
-	.modal-actions {
-		display: flex;
-		flex-direction: column;
-		gap: 0.75rem;
-	}
-
-	.modal-btn {
-		display: flex;
-		flex-direction: column;
-		align-items: flex-start;
-		text-align: left;
-		padding: 0.75rem 1rem;
-		border-radius: 0.55rem;
-		cursor: pointer;
-		border: 1px solid transparent;
-		transition: all 0.15s ease;
-	}
-
-	.modal-btn__main {
-		display: inline-flex;
-		align-items: center;
-		gap: 0.45rem;
-		font-size: 0.9rem;
-		font-weight: 700;
-	}
-
-	.modal-btn__sub {
-		font-size: 0.75rem;
-		opacity: 0.8;
-		margin-top: 0.15rem;
-	}
-
-	.modal-btn--primary {
-		background: rgba(234, 88, 12, 0.15);
-		border-color: #ea580c;
-		color: #ffedd5;
-	}
-
-	.modal-btn--primary:hover {
-		background: rgba(234, 88, 12, 0.25);
-		border-color: #f97316;
-	}
-
-	.modal-btn--secondary {
-		background: #1a202c;
-		border-color: #334155;
-		color: #e2e8f0;
-	}
-
-	.modal-btn--secondary:hover {
-		background: #222b3b;
-		border-color: #475569;
-	}
-
-	.modal-cancel-btn {
-		background: transparent;
-		border: none;
-		color: #64748b;
-		font-size: 0.8rem;
-		cursor: pointer;
-		padding: 0.4rem;
-		align-self: center;
-		margin-top: 0.25rem;
-	}
-
-	.modal-cancel-btn:hover {
-		color: #94a3b8;
-		text-decoration: underline;
 	}
 </style>

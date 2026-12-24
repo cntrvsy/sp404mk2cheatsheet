@@ -234,7 +234,7 @@
 							{activeButtons.join(' + ')}
 						</div>
 					{:else}
-						<div class="oled-idle">CLICK BUTTON OR CARD TO HIGHLIGHT</div>
+						<div class="oled-idle">SELECT BUTTON OR CARD</div>
 					{/if}
 				</div>
 				<div class="oled-screen__footer">
@@ -247,7 +247,7 @@
 							Clear selection
 						</button>
 					{:else}
-						<span>CLICK SHIFT TO REVEAL SUB-LABELS</span>
+						<span>SHIFT = SUB-LABELS</span>
 					{/if}
 				</div>
 			</div>
@@ -569,9 +569,15 @@
 	}
 
 	.layout-mode-btn--active {
-		background: rgba(234, 88, 12, 0.18);
-		color: #fdba74;
-		border-color: #f97316;
+		background: var(--accent-tint);
+		color: var(--accent-soft);
+		border-color: var(--accent-hover);
+	}
+
+	@media (min-width: 860px) and (pointer: fine) {
+		.layout-mode-btn {
+			display: none;
+		}
 	}
 
 	/* Zone 1 (Top): 4 Knobs (VOLUME, CTRL 1, CTRL 2, CTRL 3) */
@@ -1306,7 +1312,7 @@
 			min-height: 2.35rem;
 		}
 
-		.faceplate:not(.faceplate--thumb-zoom) .zone-fn {
+		.faceplate:not(.faceplate--thumb-zoom) .zone-functions {
 			gap: 0.28rem;
 		}
 
